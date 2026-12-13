@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using UnbeatableWebsocket.Maps;
 using WebSocketSharp;
 using WebSocketSharp.Server;
@@ -13,7 +14,7 @@ namespace UnbeatableWebsocket.WebSocket
         {
             Plugin.Logger.LogInfo("WebSocket message received: " + e.Data);
             var command = e.Data.Split(' ');
-            if (command.Length == 0) { 
+            if (command.Length == 0) {
                 Send("ERROR Nothing sent");
                 return;
             }
@@ -68,20 +69,44 @@ namespace UnbeatableWebsocket.WebSocket
 
     public class Server
     {
+        private static WebSocketServer _ws;
+        private static Thread _serverThread;
+
         public static void Start()
         {
-            try
+            _serverThread = new Thread(() =>
             {
-                var ws = new WebSocketServer(5080);
+                try
+                {
+                    _ws = new WebSocketServer(5080);
+                    _ws.AddWebSocketService<ServerBehaviour>("/");
+                    _ws.Start();
 
-                ws.AddWebSocketService<ServerBehaviour>("/");
-                ws.Start();
+                    Plugin.Logger.LogInfo("WebSocket server started on ws://localhost:5080");
 
-                Plugin.Logger.LogInfo("WebSocket server started on ws://localhost:5080");
-            }
-            catch (Exception e)
+                    while (_ws.IsListening)
+                    {
+                        Thread.Sleep(1000);
+                    }
+                }
+                catch (Exception e)
+                {
+                    Plugin.Logger.LogError("WebSocket server failed: " + e.Message);
+                }
+            })
             {
-                Plugin.Logger.LogInfo("WebSocket server failed to start: " + e.Message);
+                IsBackground = true,
+                Name = "UnbeatableWebsocketServer"
+            };
+            _serverThread.Start();
+        }
+
+        public static void Stop()
+        {
+            _ws?.Stop();
+            if (_serverThread != null && _serverThread.IsAlive)
+            {
+                _serverThread.Join(5000);
             }
         }
     }

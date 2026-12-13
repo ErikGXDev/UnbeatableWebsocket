@@ -12,12 +12,12 @@ namespace UnbeatableWebsocket.Maps
 {
     class LocalLoader
     {
-        public static bool LoadBeatmapFromFile(string file, out BeatmapItem beatmapItem)
+        public static bool LoadBeatmapFromFile(string file, out BeatmapIndex.Song song)
         {
             if (!File.Exists(file))
             {
                 Plugin.Logger.LogInfo( "Beatmap not found: " + file);
-                beatmapItem = null;
+                song = null;
                 return false;
             }
 
@@ -25,74 +25,34 @@ namespace UnbeatableWebsocket.Maps
             string contents = File.ReadAllText(file);
 
 
-            Plugin.Logger.LogInfo( "Check: " + contents.Substring(0, 20));
+            Plugin.Logger.LogInfo("Check: " + contents.Substring(0, 20));
 
             Beatmap beatmap = ReadBeatmap(contents);
 
-            Plugin.Logger.LogInfo( "Parsed beatmap: " + beatmap.metadata.title);
-
-            beatmapItem = new BeatmapItem();
-
-            beatmapItem.Beatmap = beatmap;
-
-
-            if (beatmapItem.Beatmap.metadata.tagData.Level.Equals(0))
-            {
-                beatmapItem.Beatmap.metadata.tagData.Level = 99;
-            }
-
-            //beatmapItem.Beatmap.metadata.tagData.Level = 99;
-            //beatmapItem.Beatmap.metadata.tagData.SongLength = 99;
-
-
-            string difficulty = "Star";
-
-            string[] defaultDifficulties = BeatmapIndex.defaultIndex.Difficulties;
-            // Difficulties are not what they seem, welcome to devhell
-            Dictionary<string, string> difficultyIndex = new Dictionary<string, string>
-            {
-                { "Beginner", "Beginner" },
-                { "Normal", "Easy" },
-                { "Hard", "Normal" },
-                { "Expert", "Hard" },
-                { "UNBEATABLE", "UNBEATABLE" },
-                { "Unbeatable", "UNBEATABLE" }
-            };
-            string[] difficultyList = difficultyIndex.Keys.ToArray();
-
-
-            // Check if the difficulty is in the default list
-            // If not, set it to one that can be found in the game
-            if (difficultyIndex.TryGetValue(beatmap.metadata.version, out string d))
-            {
-                difficulty = d;
-            }
+            Plugin.Logger.LogInfo("Parsed beatmap: " + beatmap.metadata.title);
 
 
             // Find audio file
             var basePath = Path.GetDirectoryName(file);
             var audioFilename = beatmap.general.audioFilename;
             var audioPath = FindAudioPath(basePath, audioFilename);
+            
+            beatmap.general.audioFilename = audioPath;
+            
+            // Find video (if any)
+            string customVideoPath = null;
+            customVideoPath = FindVideoPath(basePath);
+            
+            song = BeatmapIndex.Song.CreateCustomSong(beatmap, BeatmapIndex.defaultIndex.CategoriesByName["hidden"], file, null, customVideoPath);
 
-
-            var mapDataName = Encoder.EncodeSongName(basePath, audioPath);
-
-            beatmapItem.Path = mapDataName + "/" + difficulty;
-
-            beatmapItem.Song = new BeatmapIndex.Song(mapDataName);
-            beatmapItem.Song.stageScene = "TrainStationRhythm";
-
-
-            TextAsset textAsset = new TextAsset(contents);
-
-            beatmapItem.BeatmapInfo = new BeatmapInfo(textAsset, difficulty);
-
-
-        
-
-            Plugin.Logger.LogInfo(
-                "Read beatmap : " + beatmapItem.Beatmap.metadata.title + " - " + difficulty);
-
+            // Marker for IsScoreSaveable patch
+            song.name += " (WebSocket)";
+            
+            string difficulty = "Star";
+            // "filename" is only used for the difficulty fetching
+            song.AddBeatmapToCustomSong(beatmap, file, difficulty);
+            
+            Plugin.Logger.LogInfo("Difficulties: " + string.Join(", ", song.Beatmaps.Select(b => b.Key + " (" + b.Value +  ")")));
 
             return true;
         }
@@ -113,13 +73,29 @@ namespace UnbeatableWebsocket.Maps
                     audioPath = Path.Combine(basePath, "audio.mp3");
                     if (!File.Exists(audioPath))
                     {
-                        Plugin.Logger.LogInfo( "Audio file not found!Using EMPTY DIARY as fallback... :(");
+                        Plugin.Logger.LogInfo( "Audio file not found! Using EMPTY DIARY as fallback... :(");
                         audioPath = "EMPTY DIARY";
                     }
                 }
             }
 
             return audioPath;
+        }
+        
+        public static string FindVideoPath(string basePath)
+        {
+            string[] videoPaths = { "video.mp4", "video.webm" };
+
+            foreach (var videoPath in videoPaths)
+            {
+                var fullVideoPath = Path.Combine(basePath, videoPath);
+                if (File.Exists(fullVideoPath))
+                {
+                    return fullVideoPath;
+                }
+            }
+
+            return null;
         }
 
         public static Beatmap ReadBeatmap(string contents)
@@ -129,21 +105,6 @@ namespace UnbeatableWebsocket.Maps
             beatmapParserEngine.ReadBeatmap(contents, ref beatmap);
 
             return beatmap;
-        }
-
-        public static string GetPropertyValue(string input, string propertyName)
-        {
-            string pattern = $@"{propertyName}:\s*(?<value>.*)";
-            Match match = Regex.Match(input, pattern);
-
-            if (match.Success)
-            {
-                return match.Groups["value"].Value;
-            }
-            else
-            {
-                return string.Empty;
-            }
         }
     }
 }

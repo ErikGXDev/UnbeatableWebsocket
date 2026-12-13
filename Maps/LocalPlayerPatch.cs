@@ -12,7 +12,7 @@ namespace UnbeatableWebsocket.Maps
         // Detect if the beatmap is a custom one
         // Since ParseBeatmap attempts to load a TextAsset (which we cant create)
         // we have to patch the function and make it load from text contents instead.
-        [HarmonyPatch(typeof(BeatmapParser), "ParseBeatmap", new Type[] { })]
+        /*[HarmonyPatch(typeof(BeatmapParser), "ParseBeatmap", new Type[] { })]
         [HarmonyPrefix]
         public static bool ParseBeatmapPatch(ref BeatmapParser __instance)
         {
@@ -33,10 +33,10 @@ namespace UnbeatableWebsocket.Maps
                 return false;
             }
             return true;
-        }
+        }*/
 
         // Make the game play local files
-        [HarmonyPatch(typeof(RhythmTracker), "PrepareInstance", new Type[] { typeof(EventInstance), typeof(PlaySource), typeof(string) })]
+        /*[HarmonyPatch(typeof(RhythmTracker), "PrepareInstance", new Type[] { typeof(EventInstance), typeof(PlaySource), typeof(string) })]
         [HarmonyPrefix]
         public static bool PrepareInstancePatch(EventInstance instance, ref PlaySource source, ref string key)
         {
@@ -56,7 +56,7 @@ namespace UnbeatableWebsocket.Maps
                 }
             }
             return true;
-        }
+        }*/
 
 
         // Patch to load audio from file
@@ -64,7 +64,7 @@ namespace UnbeatableWebsocket.Maps
         // we need to patch this to load from a file instead
         // That way we can make the game load any sound file (and in this case,
         // the one from our custom level)
-        [HarmonyPatch(typeof(RhythmTracker), "PreloadFromTable")]
+        /*[HarmonyPatch(typeof(RhythmTracker), "PreloadFromTable")]
         [HarmonyPrefix]
         public static bool PreloadFromTablePatch(string key, ref RhythmTracker __instance)
         {
@@ -82,14 +82,14 @@ namespace UnbeatableWebsocket.Maps
             }
 
             return true;
-        }
+        }*/
 
         // Never store scores for websocket test plays
         [HarmonyPatch(typeof(HighScoreList), "IsScoreSaveable")]
         [HarmonyPrefix]
         public static bool IsScoreSaveablePatch(ref bool __result)
         {
-            if (JeffBezosController.rhythmProgression is LocalPlayer.CustomProgression)
+            if (JeffBezosController.rhythmProgression.GetSongName().Contains("(WebSocket)"))
             {
                 __result = false;
                 return false;

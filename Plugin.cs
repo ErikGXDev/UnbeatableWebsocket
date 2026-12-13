@@ -5,7 +5,7 @@ using UnbeatableWebsocket.Maps;
 
 namespace UnbeatableWebsocket;
 
-[BepInPlugin("erikg.unbeatable.ws", "Unbeatable Websocket", "0.1.0")]
+[BepInPlugin("erikg.unbeatable.ws", "Unbeatable Websocket", "0.5.0")]
 public class Plugin : BaseUnityPlugin
 {
     internal static new ManualLogSource Logger;
@@ -14,12 +14,18 @@ public class Plugin : BaseUnityPlugin
     {
         // Plugin startup logic
         Logger = base.Logger;
-        Logger.LogInfo($"Plugin UnbeatableWS is loaded!");
+        Logger.LogInfo($"Plugin UnbeatableWebsocket is loaded!");
         
+
         Harmony harmony = new Harmony("erikg.unbeatable.ws");
-        
+
         harmony.PatchAll(typeof(LocalPlayerPatch));
-        
+
         WebSocket.Server.Start();
+    }
+
+    private void OnDestroy()
+    {
+        WebSocket.Server.Stop();
     }
 }
